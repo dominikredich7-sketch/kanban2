@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Einfaches Kanban-Board</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f0f0f0;
+    }
+    h1 {
+      text-align: center;
+    }
+    .board {
+      display: flex;
+      justify-content: space-around;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .column {
+      background: white;
+      border-radius: 5px;
+      width: 30%;
+      padding: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .column h2 {
+      text-align: center;
+      border-bottom: 2px solid #ddd;
+      padding-bottom: 5px;
+    }
+    .task {
+      background: #e3e3e3;
+      margin: 8px 0;
+      padding: 10px;
+      border-radius: 4px;
+      cursor: move;
+      user-select: none;
+    }
+    .task textarea {
+      width: 100%;
+      border: none;
+      background: transparent;
+      resize: none;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .add-task-btn {
+      margin-top: auto;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .add-task-btn:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <h1>Einfaches Kanban-Board</h1>
+  <div class="board" id="board">
+    <div class="column" data-status="todo">
+      <h2>To Do</h2>
+      <div class="task-list" id="todoTasks"></div>
+      <button class="add-task-btn" onclick="addTask('todo')">+ Aufgabe hinzufügen</button>
+    </div>
+    <div class="column" data-status="inprogress">
+      <h2>In Arbeit</h2>
+      <div class="task-list" id="inprogressTasks"></div>
+      <button class="add-task-btn" onclick="addTask('inprogress')">+ Aufgabe hinzufügen</button>
+    </div>
+    <div class="column" data-status="done">
+      <h2>Erledigt</h2>
+      <div class="task-list" id="doneTasks"></div>
+      <button class="add-task-btn" onclick="addTask('done')">+ Aufgabe hinzufügen</button>
+    </div>
+  </div>
+<script>
+  let tasks = JSON.parse(localStorage.getItem('kanbanTasks')) || {
+    todo: [],
+    inprogress: [],
+    done: []
+  };
+  function saveTasks() {
+    localStorage.setItem('kanbanTasks', JSON.stringify(tasks));
+  }
+  function addTask(status) {
+    const taskText = prompt('Neue Aufgabe eingeben:');
+    if (taskText && taskText.trim() !== '') {
+      tasks[status].push(taskText.trim());
+      saveTasks();
+      renderTasks();
+    }
+  }
+  function deleteTask(status, index) {
+    if (confirm('Aufgabe löschen?')) {
+      tasks[status].splice(index, 1);
+      saveTasks();
+      renderTasks();
+    }
+  }
+  function editTask(status, index, event) {
+    tasks[status][index] = event.target.value;
+    saveTasks();
+  }
+  let dragged = null;
+  function dragStart(event, status, index) {
+    dragged = {status, index};
+    event.dataTransfer.effectAllowed = 'move';
+  }
+  function dragOver(event) {
+    event.preventDefault();
+  }
+  function drop(event, newStatus) {
+    event.preventDefault();
+    if (dragged) {
+      const taskText = tasks[dragged.status][dragged.index];
+      tasks[dragged.status].splice(dragged.index, 1);
+      tasks[newStatus].push(taskText);
+      saveTasks();
+      renderTasks();
+      dragged = null;
+    }
+  }
+  function renderTasks() {
+    ['todo', 'inprogress', 'done'].forEach(status => {
+      const container = document.getElementById(status + 'Tasks');
+      container.innerHTML = '';
+      tasks[status].forEach((taskText, index) => {
+        const task = document.createElement('div');
+        task.className = 'task';
+        task.setAttribute('draggable', 'true');
+        task.ondragstart = (e) => dragStart(e, status, index);
+        const textarea = document.createElement('textarea');
+        textarea.value = taskText;
+        textarea.rows = 2;
+        textarea.oninput = (e) => editTask(status, index, e);
+        textarea.style.border = "none";
+        textarea.style.background = "transparent";
+        textarea.style.width = "100%";
+        textarea.style.resize = "none";
+        const delBtn = document.createElement('button');
+        delBtn.textContent = 'X';
+        delBtn.title = 'Löschen';
+        delBtn.style.float = 'right';
+        delBtn.style.marginLeft = '5px';
+        delBtn.onclick = () => deleteTask(status, index);
+        task.appendChild(delBtn);
+        task.appendChild(textarea);
+        container.appendChild(task);
+      });
+    });
+  }
+  document.querySelectorAll('.column').forEach(col => {
+    col.ondragover = dragOver;
+    col.ondrop = e => drop(e, col.getAttribute('data-status'));
+  });
+  renderTasks();
+</script>
+</body>
+</html>
